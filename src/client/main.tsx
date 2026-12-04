@@ -14,6 +14,7 @@ import { CustomersPage } from "./pages/customers";
 import { HomePage } from "./pages/home";
 import { ActivityPage } from "./pages/activity";
 import { ItemsPage } from "./pages/items";
+import { NotFoundPage, RouteErrorPage } from "./pages/not-found";
 import { QuotationEditorPage } from "./pages/quotation-editor";
 import { QuotationViewPage } from "./pages/quotation-view";
 import { QuotationsPage } from "./pages/quotations";
@@ -30,6 +31,7 @@ const router = createBrowserRouter([
   {
     path: "/",
     element: <App />,
+    errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <HomePage /> },
       { path: "customers", element: <CustomersPage /> },
@@ -48,6 +50,7 @@ const router = createBrowserRouter([
       { path: "quotations/:documentId", element: <QuotationViewPage /> },
       { path: "quotations/:documentId/edit", element: <QuotationEditorPage /> },
       { path: "settings", element: <SettingsPage /> },
+      { path: "*", element: <NotFoundPage /> },
     ],
   },
 ]);
