@@ -514,17 +514,19 @@ documentRoutes.post("/:documentId/delivery-orders", requireCompany, async (c) =>
 
   const company = await findCompany(db, companyId);
   const customer = await findCustomer(db, companyId, invoice.customerId);
-  const today = todayInMalaysia();
+  // A new delivery order starts on its invoice's date; staff confirm or change
+  // it when issuing.
+  const deliveryDate = invoice.issueDate;
 
   const created = await createDraft(db, {
     companyId,
     userId: user.id,
     type: "delivery_order",
     customerId: invoice.customerId,
-    issueDate: today,
+    issueDate: deliveryDate,
     validUntil: null,
     dueDate: null,
-    deliveryDate: today,
+    deliveryDate,
     deliveryAddress: customer?.deliveryAddress ?? customer?.billingAddress ?? null,
     notes: company?.deliveryOrderNotes ?? null,
     terms: null,

@@ -225,6 +225,45 @@ describe("delivery orders", () => {
     expect(fromVoid.status).toBe(409);
   });
 
+  it("starts every new delivery order on its invoice's date", async () => {
+    const { email, companyId, invoiceId } = await issuedInvoice();
+
+    const first = await createDeliveryOrder(email, companyId, invoiceId);
+    expect(first.status).toBe(201);
+    const firstDoc = ((await first.json()) as {
+      document: { id: string; issueDate: string; deliveryDate: string | null };
+    }).document;
+    expect(firstDoc).toMatchObject({ issueDate: "2026-11-24", deliveryDate: "2026-11-24" });
+
+    // Deliver only part of the paper first, so a second delivery order is allowed.
+    const invoiceLines = (await (
+      await call(`/api/documents/${invoiceId}/delivery-remaining`, { as: email, companyId })
+    ).json()) as { lines: { lineId: string }[] };
+    await call(`/api/documents/${firstDoc.id}`, {
+      as: email,
+      companyId,
+      method: "PATCH",
+      body: {
+        lines: [
+          {
+            sourceLineId: invoiceLines.lines[0]?.lineId,
+            description: "A4 Copier Paper",
+            unit: "box",
+            quantityMilli: 500,
+            unitPriceSen: 0,
+          },
+        ],
+      },
+    });
+
+    const second = await createDeliveryOrder(email, companyId, invoiceId);
+    expect(second.status).toBe(201);
+    expect(
+      ((await second.json()) as { document: { issueDate: string; deliveryDate: string | null } })
+        .document,
+    ).toMatchObject({ issueDate: "2026-11-24", deliveryDate: "2026-11-24" });
+  });
+
   it("backdates a draft delivery order and keeps the date through issue", async () => {
     const { email, companyId, invoiceId } = await issuedInvoice();
     const created = await createDeliveryOrder(email, companyId, invoiceId);

@@ -196,6 +196,51 @@ test("lets a draft delivery order pick its delivery date", async ({ page }) => {
   await expect(page.getByRole("button", { name: /^Delivery date/ })).toHaveText(today);
 });
 
+test("asks for the delivery date when issuing a delivery order", async ({ page }) => {
+  const now = new Date(Date.now() + 8 * 3_600_000);
+  const [year, month, day] = now.toISOString().slice(0, 10).split("-");
+  const today = `${day}/${month}/${year}`;
+  // Backdate to the 15th of last month.
+  const target = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 15));
+  const targetMonthName = target.toLocaleString("en-US", { month: "long", timeZone: "UTC" });
+  const targetYear = target.getUTCFullYear();
+  const backdated = `15/${String(target.getUTCMonth() + 1).padStart(2, "0")}/${targetYear}`;
+
+  await page.goto("/invoices");
+  await page.getByRole("button", { name: /New invoice/ }).click();
+  await page.getByPlaceholder("Customer name").fill(`E2E DO Issue Buyer ${Date.now()}`);
+  await page.getByLabel("Billing address").fill("5 Test Road\n50000 Kuala Lumpur");
+  await page.getByLabel("Description").first().fill("Cotton Tshirt Printing");
+  await page.getByLabel("Qty").fill("10");
+  await page.getByLabel("Unit price (RM)").fill("15.00");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page).toHaveURL(/\/invoices\/[0-9a-f-]+$/);
+  await page.getByRole("button", { name: "Issue" }).click();
+  await expect(page.getByText(/INV-\d{4}/).first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Create delivery order" }).click();
+  await expect(page).toHaveURL(/\/delivery-orders\/[0-9a-f-]+$/);
+  await expect(page.getByText(`delivery date ${today}`)).toBeVisible();
+
+  await page.getByRole("button", { name: "Issue" }).click();
+  const issueBox = page.getByRole("dialog");
+  const dateButton = issueBox.getByRole("button", { name: /^Delivery date/ });
+  await expect(dateButton).toHaveText(today);
+  await dateButton.click();
+  await page.getByRole("button", { name: "Go to the Previous Month" }).click();
+  await page
+    .getByRole("button", { name: new RegExp(`${targetMonthName} 15th, ${targetYear}`) })
+    .click();
+  await expect(dateButton).toHaveText(backdated);
+  await issueBox.getByRole("button", { name: "Issue", exact: true }).click();
+
+  await expect(page.getByText(/DO-\d{4}/).first()).toBeVisible();
+  await expect(page.getByText(`delivery date ${backdated}`)).toBeVisible();
+
+  await page.getByRole("button", { name: "Mark delivered" }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: backdated })).toBeVisible();
+});
+
 test("keeps line breaks typed into item details", async ({ page }) => {
   const details = "Short Sleeve S-4XL\nPrinting Method: Silkscreen";
 

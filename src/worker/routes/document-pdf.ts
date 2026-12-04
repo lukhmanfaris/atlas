@@ -109,7 +109,9 @@ documentPdfRoutes.get("/:documentId/pdf", async (c) => {
       headers: {
         "content-type": "application/pdf",
         "content-disposition": `inline; filename="${loaded.model.number ?? "document"}.pdf"`,
-        "cache-control": "private, max-age=300",
+        // Same link serves the issued, paid and void copies, so never let the
+        // browser reuse an older one (e.g. the unstamped copy after Mark paid).
+        "cache-control": "no-store",
       },
     });
   } catch {

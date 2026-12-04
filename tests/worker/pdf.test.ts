@@ -13,7 +13,7 @@ import {
   renderUnstoredPdf,
 } from "@/worker/services/pdf";
 
-import { seedCompany, seedUser, uniqueEmail } from "./helpers";
+import { call, seedCompany, seedMembership, seedUser, uniqueEmail } from "./helpers";
 
 const COMPANY_SNAPSHOT = {
   name: "Atlas Trading Sdn Bhd",
@@ -429,6 +429,22 @@ describe("PDF storage", () => {
 
     const still = await env.FILES.get(`${companyId}/invoice/2026/INV-1002.pdf`);
     expect(await still?.arrayBuffer()).toEqual(before);
+  });
+
+  it("serves a stored PDF that the browser must not reuse after it is marked paid", async () => {
+    const { companyId, documentId } = await seedDocument({
+      status: "issued",
+      number: "INV-1003",
+    });
+    const email = await uniqueEmail("viewer");
+    await seedMembership(companyId, await seedUser(email), "staff");
+    const render = vi.fn(async () => new Uint8Array([37, 80, 68, 70]));
+    await ensureStoredPdf({ d1: env.DB, r2: env.FILES, render }, { companyId, documentId });
+
+    const response = await call(`/api/documents/${documentId}/pdf`, { as: email });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
   it("fails loudly without recording a PDF when Browser Run fails", async () => {

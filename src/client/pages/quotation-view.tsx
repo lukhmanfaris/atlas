@@ -33,8 +33,10 @@ import {
   listCustomers,
   markPaid,
   markDelivered as markDeliveredRequest,
+  updateQuotation,
   voidQuotation,
 } from "../api";
+import { Field } from "../components/field";
 import { useCompany } from "../company";
 
 export function QuotationViewPage({
@@ -62,6 +64,8 @@ export function QuotationViewPage({
   );
   const [paidOn, setPaidOn] = useState(today);
   const [deliveredOn, setDeliveredOn] = useState(today);
+  const [issueOpen, setIssueOpen] = useState(false);
+  const [deliveryDate, setDeliveryDate] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const quotation = useQuery({
@@ -83,8 +87,15 @@ export function QuotationViewPage({
   }
 
   const issue = useMutation({
-    mutationFn: () => issueQuotation(company.id, documentId ?? ""),
-    onSuccess: () => refresh(),
+    // A delivery order passes the date confirmed in the Issue box; it is saved
+    // first so the issued delivery order carries it.
+    mutationFn: async (confirmedDate: string | undefined) => {
+      if (confirmedDate && confirmedDate !== quotation.data?.document.issueDate) {
+        await updateQuotation(company.id, documentId ?? "", { issueDate: confirmedDate });
+      }
+      return issueQuotation(company.id, documentId ?? "");
+    },
+    onSettled: () => refresh(),
     onError: (mutationError: Error) => setError(mutationError.message),
   });
 
@@ -169,7 +180,8 @@ export function QuotationViewPage({
               {document.paidAt ? <Badge>paid</Badge> : null}
             </CardTitle>
             <p className="text-sm text-muted-foreground">
-              {customer?.name ?? "Customer"} · issued {formatBusinessDate(document.issueDate)}
+              {customer?.name ?? "Customer"} · {isDeliveryOrder ? "delivery date" : "issued"}{" "}
+              {formatBusinessDate(document.issueDate)}
             </p>
           </div>
 
@@ -193,7 +205,19 @@ export function QuotationViewPage({
                   <Pencil className="size-4" />
                   Edit
                 </Button>
-                <Button size="sm" onClick={() => issue.mutate()} disabled={issue.isPending}>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    if (isDeliveryOrder) {
+                      setDeliveryDate(document.issueDate);
+                      setError(null);
+                      setIssueOpen(true);
+                    } else {
+                      issue.mutate(undefined);
+                    }
+                  }}
+                  disabled={issue.isPending}
+                >
                   {issue.isPending ? "Issuing…" : "Issue"}
                 </Button>
                 <Button
@@ -250,7 +274,10 @@ export function QuotationViewPage({
                 {isDeliveryOrder && document.status === "issued" ? (
                   <Button
                     size="sm"
-                    onClick={() => setDeliveredOpen(true)}
+                    onClick={() => {
+                      setDeliveredOn(document.issueDate);
+                      setDeliveredOpen(true);
+                    }}
                   >
                     Mark delivered
                   </Button>
@@ -402,6 +429,32 @@ export function QuotationViewPage({
               }
             >
               Mark paid
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={issueOpen} onOpenChange={setIssueOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Issue delivery order</DialogTitle>
+            <DialogDescription>
+              Check the delivery date. It is printed on the delivery order and locks once issued.
+            </DialogDescription>
+          </DialogHeader>
+          <Field label="Delivery date" hint="Pick an earlier day to backdate.">
+            <DateField value={deliveryDate} onChange={setDeliveryDate} />
+          </Field>
+          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIssueOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={!deliveryDate || issue.isPending}
+              onClick={() => issue.mutate(deliveryDate, { onSuccess: () => setIssueOpen(false) })}
+            >
+              {issue.isPending ? "Issuing…" : "Issue"}
             </Button>
           </DialogFooter>
         </DialogContent>

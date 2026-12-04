@@ -481,7 +481,7 @@
       { "method": "GET", "path": "/documents/:id/delivery-remaining", "notes": "Invoice; remaining quantity per line" },
       { "method": "POST", "path": "/documents/:id/delivery-orders", "notes": "Invoice; creates a draft delivery order with remaining quantities" },
       { "method": "POST", "path": "/documents/:id/mark-delivered", "body": "{ delivered_at, received_by? }", "notes": "Delivery order" },
-      { "method": "GET", "path": "/documents/:id/pdf", "notes": "Issued: the stored PDF (or VOID copy). Draft: a fresh preview PDF marked DRAFT" },
+      { "method": "GET", "path": "/documents/:id/pdf", "notes": "Issued: the stored PDF (or VOID or paid copy). Draft: a fresh preview PDF marked DRAFT. Sent with Cache-Control: no-store so the browser never reuses an older copy" },
       { "method": "GET", "path": "/documents/:id/preview", "notes": "HTML preview of the PDF template" },
       { "method": "GET", "path": "/export/documents.csv", "role": "owner", "query": "type, from, to" }
     ]
@@ -659,7 +659,8 @@
         "No prices, discounts or totals appear in delivery order API responses, the DO editor or the DO PDF.",
         "Mark delivered records delivered_at and the optional receiver name.",
         "Voiding a delivery order returns its quantities to the invoice's remaining amount.",
-        "A draft delivery order has one date, its Delivery Date: it starts as today, can be set to any day (backdated or ahead) in the DO editor until issue, and prints on the DO PDF as 'Delivery Date'."
+        "A draft delivery order has one date, its Delivery Date: it starts as its invoice's date, can be set to any day (backdated or ahead) in the DO editor or in the Issue box that asks for it when the DO is issued, and prints on the DO PDF as 'Delivery Date'.",
+        "Mark delivered starts with the delivery order's Delivery Date; staff can change it."
       ]
     },
     {
@@ -790,6 +791,8 @@
     { "date": "2026-11-25", "decision": "PDF layout: Bill To wraps at the page centre, item details keep line breaks, U.Price and Qty are centred, and the paid copy reads 'Total Paid (RM)'", "why": "Owner review of a real invoice: long customer names ran across the page, multi-line specifications were squashed into one paragraph, and a paid copy should say the total was paid. Paid copies already stored keep 'Total (RM)' because stored PDFs are never overwritten" },
     { "date": "2026-11-25", "decision": "Delivery order numbers follow their invoice: DO-1042 for INV-1042, then DO-1042-2, DO-1042-3", "why": "Anyone can pair a DO with its invoice at a glance, which matters because the invoice number was dropped from the DO PDF. DO numbers may therefore have gaps; quotation and invoice numbering is unchanged" },
     { "date": "2026-11-25", "decision": "One-off clear of test quotations, invoices and delivery orders on production, with their lines, stored PDFs and activity-log rows; counters restart so the next documents are QT-1000 and INV-1000", "why": "Production held only test documents (Waffl Works Services INV-1000 void, INV-1001, DO-1000). This is a one-off exception to 'never reset', allowed only because no real document was issued and the old PDFs are deleted too, so no stored PDF path is reused. Companies, users, members, customers and items are kept" },
-    { "date": "2026-11-25", "decision": "A delivery order has one date, printed as 'Delivery Date', which staff can change or backdate until the DO is issued", "why": "Paperwork is often entered after the goods went out, so the DO must show the real day. The separate delivery_date only ever repeated the issue date, so the two were merged: issue_date is the single date and delivery_date follows it" }
+    { "date": "2026-11-25", "decision": "A delivery order has one date, printed as 'Delivery Date', which staff can change or backdate until the DO is issued", "why": "Paperwork is often entered after the goods went out, so the DO must show the real day. The separate delivery_date only ever repeated the issue date, so the two were merged: issue_date is the single date and delivery_date follows it" },
+    { "date": "2026-12-04", "decision": "Document PDFs are sent with Cache-Control: no-store", "why": "The same link serves the issued, paid and void copies. With a 5-minute browser cache, a PDF opened before Mark paid kept showing the unstamped copy afterwards, while Preview already showed the stamp. Stored files are still generated once and never overwritten" },
+    { "date": "2026-12-04", "decision": "A new delivery order starts on its invoice's date; Issue on a DO opens a box that confirms the Delivery Date, and Mark delivered starts with that date", "why": "A backdate picked in the DO editor was lost when Issue was pressed without Save, so DOs went out dated today. Asking at the moment of issue, and starting from the invoice's date, makes the right date the default. Replaces 'starts as today'" }
   ]
 }
