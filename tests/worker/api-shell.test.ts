@@ -12,6 +12,21 @@ describe("API shell", () => {
     await expect(response.json()).resolves.toEqual({ ok: true });
   });
 
+  it("sends browser security headers on API responses", async () => {
+    const response = await worker.fetch("http://example.com/api/health");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+    expect(response.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+    expect(response.headers.get("strict-transport-security")).toBe("max-age=31536000; includeSubDomains");
+  });
+
+  it("sends security headers on API errors too", async () => {
+    const response = await worker.fetch("http://example.com/api/me");
+    expect(response.status).toBe(401);
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+  });
+
   it("returns the standard 404 error shape for unknown API routes", async () => {
     const response = await worker.fetch("http://example.com/api/nope");
     expect(response.status).toBe(404);
