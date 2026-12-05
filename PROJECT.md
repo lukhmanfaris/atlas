@@ -166,3 +166,21 @@ Version numbers: last digit for fixes (`v1.0.1`), middle digit for new features 
 - The `.wrangler` folder and `.dev.vars` are git-ignored; `worker-configuration.d.ts` is generated and committed.
 - **Do not deploy production from the laptop.** `npm run deploy:prod` skips the release record (the tag), the checks and the migration ordering. Release with a `v*` tag (section 9).
 - **Making the repo private on the free plan removes the approval step.** Required reviewers on a private repo need GitHub Pro.
+
+## 12. Launch checks (Preflight)
+
+[Preflight](https://preflight.sh) scans the code for launch problems. First run 4 December 2026, fixes released in `v1.0.1`.
+
+- **Run it:** ask Claude for `/preflight`, or run `preflight scan --ci --format human --verbose`. Settings are in `preflight.yml`; the scanner is installed with Homebrew (`brew install preflightsh/preflight/preflight`).
+- **Code only:** `preflight.yml` has no web addresses, because Cloudflare Access sends every visitor to the login page. Check live headers by hand in the browser (DevTools → Network → Response Headers).
+- **Expected result:** exit 1 (warnings only), 7 passed, 10 warnings, 1 skipped.
+
+Left to revisit:
+
+1. **`vulnerability`: 9 package warnings.** They need version upgrades of build tools (wrangler, the Cloudflare vite/vitest plugins, drizzle-kit). None run in the live app. Never use `npm audit fix --force`: it downgrades those tools.
+2. **`error_pages`: false warning.** The app has a "Page not found" screen (`src/client/pages/not-found.tsx`), but Preflight only looks for files like `public/404.html`, which Cloudflare never serves in single-page mode.
+3. **Marketing checks left as warnings on purpose:** `seo_meta`, `canonical`, `og_twitter`, `structured_data`, `robots_txt`, `sitemap`, `llms_txt`. Atlas is private behind Access.
+4. **`legal_pages`: privacy page.** Waits on the PDPA privacy notice (`spec.json` → `compliance.pdpa`), which is on hold.
+5. **`env_parity` is skipped** on a laptop without `.dev.vars`; it compares `.dev.vars` against `.env.example`.
+
+Keep in mind: the pages send a strict Content-Security-Policy from `public/_headers`. Anything loaded from another site (fonts, scripts, images) is blocked until it is added there, and `src/client/zod-config.ts` must stay the first import in `src/client/main.tsx`.

@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "preflight": {
+      "commit": "4778a82119a991406a28bd1a1a13ccf32bc9a259",
+      "computedHash": "b5bc7796c26844ec5ba24a71f092e71aa8d36656ec707a7da166a5f3630350b6",
+      "skillPath": "skills/preflight/SKILL.md",
+      "source": "preflightsh/preflight",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
